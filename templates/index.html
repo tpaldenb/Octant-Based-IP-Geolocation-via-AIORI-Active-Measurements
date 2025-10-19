@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Octant Manual Probe Entry (location input)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 480px; gap: 12px; }
+    textarea { width: 100%; height: 120px; font-family: monospace; }
+    input[type=text], input[type=number], select { width: 100%; padding:6px; box-sizing: border-box; }
+    button { padding:8px 12px; }
+    table { width:100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border:1px solid #ddd; padding:6px; text-align:left; }
+    .small { font-size:0.9rem; color:#555; }
+    iframe { width:100%; height:520px; border:1px solid #ccc; }
+    label { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>Octant-style IP Geolocation — Manual Probe Entry</h2>
+  <p class="small">Paste AIORI raw reports (Ping / DNS / Traceroute) for each probe, enter probe name and <b>Location</b> in form <code>(lat, lon)</code>, then click <b>Add Probe</b>. Probes are saved to <code>data.json</code>.</p>
+
+  <div class="grid">
+    <div>
+      <form method="post" action="/add_probe">
+        <label>Use saved probe (auto-fill):</label>
+        <select id="saved_select">
+          <option value="">-- choose saved probe --</option>
+          {% for p in probes %}
+            <option value="{{p['id']}}">{{p['name']}} ({{p['lat']}}, {{p['lon']}})</option>
+          {% endfor %}
+        </select>
+        <br><br>
+
+        <label>Probe name:</label>
+        <input name="name" id="name" type="text" required>
+
+        <label>Location (lat,lng) — single field (example: (12.8630352, 77.43797789999999))</label>
+        <input name="location" id="location" type="text" placeholder="(12.8630352, 77.43797789999999)" required>
+
+        <h4>Ping report (paste whole report)</h4>
+        <textarea name="ping_report" id="ping_report" placeholder="Paste ping output here..."></textarea>
+
+        <h4>DNS report (paste whole report)</h4>
+        <textarea name="dns_report" id="dns_report" placeholder="Paste DNS report here..."></textarea>
+
+        <h4>Traceroute report (paste whole report)</h4>
+        <textarea name="trace_report" id="trace_report" placeholder="Paste traceroute output here..."></textarea>
+
+        <p style="margin-top:8px;"><button type="submit">Add Probe</button>
+        <a href="/clear_all" onclick="return confirm('Remove ALL probes?')">Clear all probes</a></p>
+      </form>
+
+      <h3>Saved probes</h3>
+      {% if probes %}
+      <table>
+        <thead><tr><th>Name</th><th>Lat</th><th>Lon</th><th>Ping ms</th><th>DNS ms</th><th>Trace ms</th><th>Avg ms</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for p in probes %}
+          <tr>
+            <td>{{p['name']}}</td>
+            <td>{{p['lat']}}</td>
+            <td>{{p['lon']}}</td>
+            <td>{{p.get('ping_ms','-')}}</td>
+            <td>{{p.get('dns_ms','-')}}</td>
+            <td>{{p.get('trace_ms','-')}}</td>
+            <td>{{'%.2f' % p['avg_latency']}}</td>
+            <td><a href="/delete/{{p['id']}}" onclick="return confirm('Delete probe {{p['name']}}?')">Delete</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p><em>No probes yet. Add one using the form.</em></p>
+      {% endif %}
+
+    </div>
+
+    <div>
+      <h3>Live Map</h3>
+      <iframe src="/map" id="mapframe"></iframe>
+      <p class="small">Map updates when probes are added or deleted. Select a saved probe to auto-fill the form.</p>
+    </div>
+  </div>
+
+<script>
+// Wire up saved probe dropdown to autofill form
+const savedSelect = document.getElementById('saved_select');
+const probes = {{ probes|tojson }};
+savedSelect.addEventListener('change', function(){
+  const id = this.value;
+  if(!id){ document.getElementById('name').value=''; document.getElementById('location').value=''; return; }
+  const p = probes.find(x => x.id === id);
+  if(p){
+    document.getElementById('name').value = p.name;
+    document.getElementById('location').value = '(' + p.lat + ', ' + p.lon + ')';
+    document.getElementById('ping_report').value = p._raw_ping || '';
+    document.getElementById('dns_report').value = p._raw_dns || '';
+    document.getElementById('trace_report').value = p._raw_trace || '';
+  }
+});
+</script>
+</body>
+</html>
